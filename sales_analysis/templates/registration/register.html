@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Register - Sales Analysis{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <h2>Create Account</h2>
+    <p class="subtitle">Join to access powerful sales analytics</p>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        
+        {% if form.non_field_errors %}
+            <div class="alert alert-error">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <span class="helptext">{{ field.help_text|safe }}</span>
+                {% endif %}
+                {% if field.errors %}
+                    {{ field.errors }}
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-block">Sign Up</button>
+        </div>
+    </form>
+
+    <div class="auth-links">
+        Already have an account? <a href="{% url 'login' %}">Log in here</a>.
+    </div>
+</div>
+
+<script>
+    document.querySelectorAll('input').forEach(input => {
+        if(input.type !== 'submit' && input.type !== 'hidden' && input.type !== 'checkbox') {
+            input.classList.add('form-control');
+        }
+    });
+</script>
+{% endblock %}

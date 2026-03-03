@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% block title %}Advanced Analytics - Sales Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <div class="dashboard-header"
+        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2 class="welcome-text">Sales Overview</h2>
+            <p class="subtitle">Welcome back, {{ user.username }}. Visualizing interactive performance metrics.</p>
+        </div>
+
+        <!-- Interactive Controls -->
+        <div class="filters-container glass-widget"
+            style="padding: 1rem; display: flex; gap: 1rem; border-radius: 12px; align-items: center;">
+            <div class="filter-group">
+                <label for="timeFilter"
+                    style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Time
+                    Period</label>
+                <select id="timeFilter" class="form-control" style="padding: 0.5rem; width: auto; font-size: 0.875rem;">
+                    <option value="all">All Time</option>
+                    <option value="ytd">Year to Date</option>
+                    <option value="6months">Last 6 Months</option>
+                    <option value="30days">Last 30 Days</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="regionFilter"
+                    style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Region</label>
+                <select id="regionFilter" class="form-control"
+                    style="padding: 0.5rem; width: auto; font-size: 0.875rem;">
+                    <option value="all">All Regions</option>
+                    <option value="North America">North America</option>
+                    <option value="Europe">Europe</option>
+                    <option value="Asia">Asia</option>
+                    <option value="South America">South America</option>
+                    <option value="Oceania">Oceania</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="categoryFilter"
+                    style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:0.25rem;">Category</label>
+                <select id="categoryFilter" class="form-control"
+                    style="padding: 0.5rem; width: auto; font-size: 0.875rem;">
+                    <option value="all">All Categories</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Clothing">Clothing</option>
+                    <option value="Home & Garden">Home & Garden</option>
+                    <option value="Sports">Sports</option>
+                    <option value="Toys">Toys</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dynamic Insights Panel -->
+    <div class="glass-widget mb-4" id="insightsPanel"
+        style="margin-bottom: 2rem; border-left: 4px solid var(--primary);">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem;">💡 Key Business Insights</h3>
+        <ul id="insightsList"
+            style="list-style-type: none; font-size: 0.95rem; color: var(--text-main); display: flex; flex-direction: column; gap: 0.5rem;">
+            <li>Loading insights...</li>
+        </ul>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="glass-widget kpi-card">
+            <div class="kpi-icon revenue-icon">💰</div>
+            <div class="kpi-details">
+                <p class="kpi-label">Total Revenue</p>
+                <h3 class="kpi-value" id="kpi-revenue">...</h3>
+            </div>
+        </div>
+        <div class="glass-widget kpi-card">
+            <div class="kpi-icon sales-icon">📦</div>
+            <div class="kpi-details">
+                <p class="kpi-label">Total Sales</p>
+                <h3 class="kpi-value" id="kpi-sales">...</h3>
+            </div>
+        </div>
+        <div class="glass-widget kpi-card">
+            <div class="kpi-icon growth-icon">📈</div>
+            <div class="kpi-details">
+                <p class="kpi-label">YoY Growth</p>
+                <h3 class="kpi-value" id="kpi-growth">...</h3>
+            </div>
+        </div>
+        <div class="glass-widget kpi-card">
+            <div class="kpi-icon aov-icon">🛒</div>
+            <div class="kpi-details">
+                <p class="kpi-label">Avg Order Value</p>
+                <h3 class="kpi-value" id="kpi-aov">...</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Charts Grid -->
+    <div class="charts-grid">
+        <div class="glass-widget chart-card full-width">
+            <h3 class="chart-title">Revenue Forecast</h3>
+            <div class="chart-container">
+                <canvas id="revenueChart"></canvas>
+            </div>
+        </div>
+
+        <div class="glass-widget chart-card">
+            <h3 class="chart-title">Sales by Category</h3>
+            <div class="chart-container pie-container">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <div class="glass-widget chart-card">
+            <h3 class="chart-title">Top Selling Products</h3>
+            <div class="chart-container">
+                <canvas id="productsChart"></canvas>
+            </div>
+        </div>
+
+        <div class="glass-widget chart-card full-width">
+            <h3 class="chart-title">Customer Segmentation (Frequency vs Total Spend)</h3>
+            <div class="chart-container">
+                <canvas id="segmentationChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Chart.js Default styling for Glassmorphism
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
+    const gridColor = 'rgba(255, 255, 255, 0.05)';
+    const tooltipBg = 'rgba(15, 23, 42, 0.9)';
+
+    // Globals for chart instances
+    let charts = {};
+
+    function initCharts() {
+        const revCtx = document.getElementById('revenueChart').getContext('2d');
+        let gradient = revCtx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(79, 70, 229, 0.6)');
+        gradient.addColorStop(1, 'rgba(79, 70, 229, 0.05)');
+
+        charts.revenue = new Chart(revCtx, {
+            type: 'line',
+            data: { labels: [], datasets: [] },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: tooltipBg, padding: 12 } },
+                scales: { x: { grid: { color: gridColor, drawBorder: false } }, y: { grid: { color: gridColor, drawBorder: false }, beginAtZero: true } }
+            }
+        });
+
+        charts.category = new Chart(document.getElementById('categoryChart').getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: [], datasets: [] },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '75%',
+                plugins: { legend: { position: 'bottom', labels: { padding: 20, usePointStyle: true } }, tooltip: { backgroundColor: tooltipBg, padding: 12 } }
+            }
+        });
+
+        charts.products = new Chart(document.getElementById('productsChart').getContext('2d'), {
+            type: 'bar',
+            data: { labels: [], datasets: [] },
+            options: {
+                responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: tooltipBg, padding: 12 } },
+                scales: { x: { grid: { color: gridColor, drawBorder: false }, beginAtZero: true }, y: { grid: { display: false, drawBorder: false } } }
+            }
+        });
+
+        charts.segmentation = new Chart(document.getElementById('segmentationChart').getContext('2d'), {
+            type: 'bubble',
+            data: { datasets: [] },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: tooltipBg, padding: 12 } },
+                scales: {
+                    x: { title: { display: true, text: 'Purchase Frequency (Orders)' }, grid: { color: gridColor } },
+                    y: { title: { display: true, text: 'Total Spend ($)' }, grid: { color: gridColor } }
+                }
+            }
+        });
+    }
+
+    function fetchAndRenderData() {
+        const timeFilter = document.getElementById('timeFilter').value;
+        const regionFilter = document.getElementById('regionFilter').value;
+        const categoryFilter = document.getElementById('categoryFilter').value;
+
+        // Visual loading state
+        document.getElementById('insightsList').innerHTML = '<li>Loading insights...</li>';
+
+        fetch(`/api/sales-data/?time=${timeFilter}&region=${regionFilter}&category=${categoryFilter}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert('Error loading data: ' + data.error);
+                    return;
+                }
+
+                // Update KPIs
+                document.getElementById('kpi-revenue').innerText = data.kpis.total_revenue;
+                document.getElementById('kpi-sales').innerText = data.kpis.total_sales;
+                document.getElementById('kpi-growth').innerText = data.kpis.yoy_growth;
+                document.getElementById('kpi-aov').innerText = data.kpis.avg_order_value;
+
+                // Update Insights
+                const insightsUl = document.getElementById('insightsList');
+                insightsUl.innerHTML = '';
+                if (data.insights && data.insights.length > 0) {
+                    data.insights.forEach(insight => {
+                        const li = document.createElement('li');
+                        li.innerText = insight;
+                        insightsUl.appendChild(li);
+                    });
+                } else {
+                    insightsUl.innerHTML = '<li>No insights available for this segment.</li>';
+                }
+
+                // Update Revenue Chart
+                const revCtx = document.getElementById('revenueChart').getContext('2d');
+                let gradient = revCtx.createLinearGradient(0, 0, 0, 400);
+                gradient.addColorStop(0, 'rgba(79, 70, 229, 0.6)');
+                gradient.addColorStop(1, 'rgba(79, 70, 229, 0.05)');
+
+                charts.revenue.data = {
+                    labels: data.monthly_revenue.labels,
+                    datasets: [{
+                        label: 'Revenue ($)', data: data.monthly_revenue.data,
+                        borderColor: '#6366f1', backgroundColor: gradient, borderWidth: 3, tension: 0.4, fill: true,
+                        pointBackgroundColor: '#818cf8', pointBorderColor: '#fff', pointRadius: 4, pointHoverRadius: 6
+                    }]
+                };
+                charts.revenue.update();
+
+                // Update Category Chart
+                charts.category.data = {
+                    labels: data.category_sales.labels,
+                    datasets: [{
+                        data: data.category_sales.data,
+                        backgroundColor: ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'],
+                        borderWidth: 0, hoverOffset: 4
+                    }]
+                };
+                charts.category.update();
+
+                // Update Products Bar Chart
+                charts.products.data = {
+                    labels: data.top_products.labels,
+                    datasets: [{
+                        label: 'Units Sold', data: data.top_products.data,
+                        backgroundColor: 'rgba(236, 72, 153, 0.8)', borderRadius: 6, hoverBackgroundColor: '#ec4899'
+                    }]
+                };
+                charts.products.update();
+
+                // Update Segmentation Bubble Chart
+                charts.segmentation.data = {
+                    datasets: [{
+                        label: 'Customer Segment',
+                        data: data.customer_segmentation,
+                        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                        borderColor: '#10b981',
+                    }]
+                };
+                charts.segmentation.update();
+            });
+    }
+
+    // Initialize and load
+    document.addEventListener("DOMContentLoaded", () => {
+        initCharts();
+        fetchAndRenderData();
+
+        // Attach event listeners to filters
+        document.getElementById('timeFilter').addEventListener('change', fetchAndRenderData);
+        document.getElementById('regionFilter').addEventListener('change', fetchAndRenderData);
+        document.getElementById('categoryFilter').addEventListener('change', fetchAndRenderData);
+    });
+</script>
+{% endblock %}
